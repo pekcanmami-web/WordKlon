@@ -22,7 +22,7 @@ namespace WordKlon
         private void BtnOpen_Click(object sender, RoutedEventArgs e)
         {
             var dlg = new OpenFileDialog();
-            dlg.Filter = "Desteklenen Tüm Belgeler|*.rtf;*.pdf;*.txt;*.html;*.htm;*.docx|All files (*.*)|*.*";
+            dlg.Filter = "Desteklenen Belgeler|*.rtf;*.txt;*.html;*.htm|Tüm Dosyalar (*.*)|*.*";
             if (dlg.ShowDialog() == true)
             {
                 try
@@ -31,9 +31,9 @@ namespace WordKlon
                     // Eğer açılacak dosya bizim kriptolu dosyalardansa şifre isteyeceğiz
                     string ilkSatir = File.Exists(dlg.FileName) ? File.ReadAllText(dlg.FileName, System.Text.Encoding.UTF8) : "";
                     
-                    if (ilkSatir.StartsWith("[CRYPTED]"))
+                    if (CryptoService.IsEncrypted(ilkSatir))
                     {
-                        var pwdDlg = new PasswordDialog(this, "Bu belge şifreli kanka! Çözmek için şifreyi gir:");
+                        var pwdDlg = new PasswordDialog(this, "Bu belge şifreli. Çözmek için parolayı gir:");
                         if (pwdDlg.ShowDialog() == true)
                         {
                             password = pwdDlg.Password;
@@ -59,9 +59,7 @@ namespace WordKlon
             dlg.Filter = "Rich Text Format (*.rtf)|*.rtf|" +
                          "PDF Dosyası (*.pdf)|*.pdf|" +
                          "Düz Metin Belgesi (*.txt)|*.txt|" +
-                         "Web Sayfası (*.html;*.htm)|*.html;*.htm|" +
-                         "Microsoft Word Belgesi (*.docx)|*.docx|" +
-                         "Tüm Dosyalar (*.*)|*.*";
+                         "Web Sayfası (*.html;*.htm)|*.html;*.htm";
 
             if (dlg.ShowDialog() == true)
             {

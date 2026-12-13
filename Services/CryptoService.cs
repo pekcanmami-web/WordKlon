@@ -7,69 +7,73 @@ namespace WordKlon.Services
 {
     public static class CryptoService
     {
-        // Dosyaları AES-256 ile kilitler
+        private const string MagicV2 = "[CRYPTED2]";
+        private const string MagicV1 = "[CRYPTED]"; // eski sürümle kaydedilmiş dosyalar için
+        private const int SaltSize = 16;
+        private const int IvSize = 16;
+        private const int Iterations = 100_000;
+
+        public static bool IsEncrypted(string text) =>
+            text.StartsWith(MagicV2, StringComparison.Ordinal) ||
+            text.StartsWith(MagicV1, StringComparison.Ordinal);
+
+        // AES-256 ile kilitler. Her kayıtta rastgele salt ve IV kullanılır,
+        // anahtar PBKDF2 ile parolandan türetilir.
         public static string Encrypt(string plainText, string password)
         {
             if (string.IsNullOrEmpty(password)) return plainText;
 
+            byte[] salt = RandomNumberGenerator.GetBytes(SaltSize);
+            byte[] iv = RandomNumberGenerator.GetBytes(IvSize);
+            byte[] key = Rfc2898DeriveBytes.Pbkdf2(password, salt, Iterations, HashAlgorithmName.SHA256, 32);
             byte[] plainBytes = Encoding.UTF8.GetBytes(plainText);
-            byte[] passwordBytes = Encoding.UTF8.GetBytes(password);
-            
-            // Güvenlik için şifreyi hashliyoruz (SHA256)
-            byte[] key = SHA256.Create().ComputeHash(passwordBytes);
-            byte[] iv = new byte[16];
-            Array.Copy(key, iv, 16); // Basitlik adına IV'yi key'den türettik
 
-            using (Aes aes = Aes.Create())
-            {
-                aes.Key = key;
-                aes.IV = iv;
-                using (MemoryStream ms = new MemoryStream())
-                {
-                    using (CryptoStream cs = new CryptoStream(ms, aes.CreateEncryptor(), CryptoStreamMode.Write))
-                    {
-                        cs.Write(plainBytes, 0, plainBytes.Length);
-                        cs.FlushFinalBlock();
-                    }
-                    // Başına dosyanın şifreli olduğunu anlamamız için bir mühür koyuyoruz: [CRYPTED]
-                    return "[CRYPTED]" + Convert.ToBase64String(ms.ToArray());
-                }
-            }
+            using Aes aes = Aes.Create();
+            aes.Key = key;
+            aes.IV = iv;
+            byte[] cipher = aes.EncryptCbc(plainBytes, iv);
+
+            byte[] all = new byte[SaltSize + IvSize + cipher.Length];
+            Buffer.BlockCopy(salt, 0, all, 0, SaltSize);
+            Buffer.BlockCopy(iv, 0, all, SaltSize, IvSize);
+            Buffer.BlockCopy(cipher, 0, all, SaltSize + IvSize, cipher.Length);
+            return MagicV2 + Convert.ToBase64String(all);
         }
 
         // Şifreli dosyayı çözer
         public static string Decrypt(string cipherText, string password)
         {
-            if (!cipherText.StartsWith("[CRYPTED]")) return cipherText;
-            
+            if (!IsEncrypted(cipherText)) return cipherText;
+
             try
             {
-                string actualCipher = cipherText.Substring("[CRYPTED]".Length);
-                byte[] cipherBytes = Convert.FromBase64String(actualCipher);
-                byte[] passwordBytes = Encoding.UTF8.GetBytes(password);
-                
-                byte[] key = SHA256.Create().ComputeHash(passwordBytes);
-                byte[] iv = new byte[16];
-                Array.Copy(key, iv, 16);
-
-                using (Aes aes = Aes.Create())
+                if (cipherText.StartsWith(MagicV2, StringComparison.Ordinal))
                 {
+                    byte[] all = Convert.FromBase64String(cipherText.Substring(MagicV2.Length));
+                    byte[] salt = all[..SaltSize];
+                    byte[] iv = all[SaltSize..(SaltSize + IvSize)];
+                    byte[] cipher = all[(SaltSize + IvSize)..];
+                    byte[] key = Rfc2898DeriveBytes.Pbkdf2(password, salt, Iterations, HashAlgorithmName.SHA256, 32);
+
+                    using Aes aes = Aes.Create();
                     aes.Key = key;
-                    aes.IV = iv;
-                    using (MemoryStream ms = new MemoryStream())
-                    {
-                        using (CryptoStream cs = new CryptoStream(ms, aes.CreateDecryptor(), CryptoStreamMode.Write))
-                        {
-                            cs.Write(cipherBytes, 0, cipherBytes.Length);
-                            cs.FlushFinalBlock();
-                        }
-                        return Encoding.UTF8.GetString(ms.ToArray());
-                    }
+                    return Encoding.UTF8.GetString(aes.DecryptCbc(cipher, iv));
+                }
+                else
+                {
+                    // Eski biçim (v1): SHA256(parola) anahtar, IV anahtardan türetilmiş
+                    byte[] cipher = Convert.FromBase64String(cipherText.Substring(MagicV1.Length));
+                    byte[] key = SHA256.HashData(Encoding.UTF8.GetBytes(password));
+                    byte[] iv = key[..16];
+
+                    using Aes aes = Aes.Create();
+                    aes.Key = key;
+                    return Encoding.UTF8.GetString(aes.DecryptCbc(cipher, iv));
                 }
             }
             catch
             {
-                throw new CryptographicException("Kanka şifre yanlış, belge çözülemedi!");
+                throw new CryptographicException("Şifre yanlış, belge çözülemedi!");
             }
         }
     }

@@ -51,12 +51,12 @@ namespace WordKlon.Services
             // 3. HTML SEÇİLDİYSE
             else if (path.EndsWith(".html", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".htm", StringComparison.OrdinalIgnoreCase))
             {
-                string html = $"<html><body><p>{range.Text.Replace("\r\n", "<br>")}</p></body></html>";
+                string html = $"<html><head><meta charset=\"utf-8\"></head><body><p>{System.Net.WebUtility.HtmlEncode(range.Text).Replace("\r\n", "<br>")}</p></body></html>";
                 string sifreliHtml = CryptoService.Encrypt(html, password);
                 File.WriteAllText(path, sifreliHtml, System.Text.Encoding.UTF8);
                 MessageBox.Show("HTML şifreli olarak kaydedildi! 🔒");
             }
-            // 4. DOCX VEYA RTF SEÇİLDİYSE (Zengin metin formatını şifreleme)
+            // 4. RTF (zengin metin) SEÇİLDİYSE
             else
             {
                 using var ms = new MemoryStream();
@@ -83,7 +83,7 @@ namespace WordKlon.Services
             string dosyaIcerigi = File.ReadAllText(path, System.Text.Encoding.UTF8);
 
             // Eğer dosya şifreliyse çözmeye çalışıyoruz
-            if (dosyaIcerigi.StartsWith("[CRYPTED]"))
+            if (CryptoService.IsEncrypted(dosyaIcerigi))
             {
                 string cozulenIcerik = CryptoService.Decrypt(dosyaIcerigi, password);
                 
