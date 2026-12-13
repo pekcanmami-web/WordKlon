@@ -1,5 +1,7 @@
 # WordKlon
 
+![WordKlon](ekran.png)
+
 C# ve WPF ile yazılmış basit bir masaüstü metin editörü. Belgeleri parola ile şifreleyerek kaydedebilir.
 
 ## Özellikler
