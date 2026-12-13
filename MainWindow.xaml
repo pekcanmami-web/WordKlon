@@ -1,0 +1,22 @@
+<Window x:Class="WordKlon.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="WordKlon" Height="600" Width="800">
+    <DockPanel>
+        <ToolBarTray DockPanel.Dock="Top">
+            <ToolBar>
+                <Button Name="BtnNew" Click="BtnNew_Click">Yeni</Button>
+                <Button Name="BtnOpen" Click="BtnOpen_Click">Aç</Button>
+                <Button Name="BtnSave" Click="BtnSave_Click">Kaydet</Button>
+                <Separator />
+                <Button Name="BtnPrint" Click="BtnPrint_Click">Yazdır</Button>
+                <Separator />
+                <Button Name="BtnBold" Click="BtnBold_Click">Kalın</Button>
+                <Button Name="BtnItalic" Click="BtnItalic_Click">İtalik</Button>
+                <Button Name="BtnUnderline" Click="BtnUnderline_Click">Altı Çizili</Button>
+            </ToolBar>
+        </ToolBarTray>
+
+        <RichTextBox Name="Editor" AcceptsTab="True" VerticalScrollBarVisibility="Visible" />
+    </DockPanel>
+</Window>
